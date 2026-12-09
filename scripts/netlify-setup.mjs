@@ -120,12 +120,27 @@ async function setupEnv() {
     process.exit(1)
   }
 
+  // 新版 Netlify 把环境变量 API 迁到了 account 级端点：
+  //   POST /accounts/{account_id}/env?site_id={site_id}
+  // 旧的 POST /sites/{site_id}/env 已废弃（GET 仍可用，POST 返回 404）。
+  // 值必须放在 values 数组里，扁平的 {key, value} 会被静默忽略。
+  const siteRes = await api(`/sites/${siteId}`)
+  if (!siteRes.ok) {
+    console.error(`✗ 读取站点信息失败（HTTP ${siteRes.status}）`)
+    process.exit(1)
+  }
+  const accountId = siteRes.json.account_id
+  if (!accountId) {
+    console.error('✗ 站点信息里没有 account_id')
+    process.exit(1)
+  }
+
   const payload = KEYS.map((key) => ({
     key,
     values: [{ value: get(key), context: 'all' }],
   }))
 
-  const { ok, status, json } = await api(`/sites/${siteId}/env`, {
+  const { ok, status, json } = await api(`/accounts/${accountId}/env?site_id=${siteId}`, {
     method: 'POST',
     body: JSON.stringify(payload),
   })
@@ -141,10 +156,9 @@ async function setupEnv() {
     console.log('  检测到变量已存在，改为逐个更新：\n')
     let failed = 0
     for (const key of KEYS) {
-      const r = await api(`/sites/${siteId}/env/${key}`, {
+      const r = await api(`/accounts/${accountId}/env/${key}?site_id=${siteId}`, {
         method: 'PATCH',
         body: JSON.stringify({
-          context: 'all',
           values: [{ value: get(key), context: 'all' }],
         }),
       })
