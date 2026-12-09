@@ -20,7 +20,7 @@ shop-3c/
 │   │   ├── products/[slug]/        商品详情：图集 + 多维规格点选 + 加购
 │   │   ├── checkout/               结算：收货信息 + 订单号 + 收款码 + 上传截图
 │   │   ├── orders/                 订单查询：手机号后六位（可叠加订单号）
-│   │   └── api/orders/             下单接口 / 查单接口（服务端）
+│   │   └── api/orders/             下单 / 查单 / 截图上传（全部服务端）
 │   ├── components/                 规格选择器、购物车抽屉、结算表单等
 │   └── lib/
 │       ├── types.ts                前端统一视图模型
@@ -29,7 +29,7 @@ shop-3c/
 │       ├── pricing.ts              金额、满减、订单号生成
 │       ├── order-verify.ts         服务端重算金额（不信任客户端价格）
 │       ├── cart-context.tsx        购物车（localStorage 持久化）
-│       └── upload.ts               截图直传 Storage（带进度）
+│       └── upload.ts               截图上传（经 /api/orders/proof 中转，带真实进度）
 ├── studio/                         Sanity Studio（独立部署，不进 Vercel 产物）
 │   └── schemaTypes/                全局设置 / 首页 / 分类 / 商品 四套 schema
 ├── supabase/migrations/            订单表 + Storage 策略 SQL
@@ -69,9 +69,14 @@ npm run deploy              # 部署到 xxx.sanity.studio（免费）
 3. 在 Studio 里创建内容（见第 4 节），或者用脚本一次性灌入初始内容：
 
 ```bash
-# 在 .env.local 里额外加一行 SANITY_WRITE_TOKEN（sanity.io/manage → API → Tokens，权限选 Editor）
+# 在 .env.local 里额外加一行 SANITY_WRITE_TOKEN
+# （sanity.io/manage → API → Tokens，勾选 Editor）
 npm run seed:sanity
 ```
+
+> 部署 Studio（`npm run deploy:studio`）需要 token 额外勾选 **Deploy Studio (Token only)**，
+> 只有 Editor 会报 `missing required grant sanity.project.deployStudio`。
+> 新版 token 权限是细粒度勾选项，没有 Administrator。
 
 `seed:sanity` 会创建 7 个分类、13 个商品（含规格组）、全局设置和首页模块，脚本可重复执行不会产生重复数据。
 **注意**：脚本写入的「企业收款码」是占位图，上线前必须到 Studio 换成真实收款码。
@@ -96,12 +101,26 @@ NEXT_PUBLIC_SANITY_DATASET=production
 
 ```
 NEXT_PUBLIC_SUPABASE_URL=https://xxx.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJ...（anon public）
-SUPABASE_SERVICE_ROLE_KEY=eyJ...（service_role，仅服务端）
+NEXT_PUBLIC_SUPABASE_ANON_KEY=sb_publishable_...（Publishable key）
+SUPABASE_SERVICE_ROLE_KEY=sb_secret_...（Secret key，仅服务端）
 ```
 
 > ⚠️ `SUPABASE_SERVICE_ROLE_KEY` 绝不能加 `NEXT_PUBLIC_` 前缀、绝不能提交到仓库。
 > 它只被 `src/app/api/**` 里的服务端代码使用。
+
+**关于新版密钥**：2025 年起新建的 Supabase 项目默认启用新版 API 密钥
+（`sb_publishable_` / `sb_secret_`，不是 JWT）。旧版 `anon` / `service_role`（`eyJ...`）将于 2027 年初退役，
+在 **View legacy API keys** 里可以看到。两种格式本项目都支持，变量名不用改。
+
+**新版项目必看的两个坑**（迁移脚本里已经处理，这里解释原因）：
+
+1. **建表不再自动授权**。Postgres 先评估表级 GRANT，再应用 RLS；新版项目不会自动给
+   `service_role` 授表权限，缺了会报 `42501 permission denied for table orders`。
+   迁移脚本里已显式 `grant select, insert, update, delete on public.orders to service_role;`
+2. **不要试图让浏览器直传 Storage**。新版密钥体系下 anon 直传会被 RLS 拒绝
+   （`new row violates row-level security policy`），加 `grant insert`、把策略改成 `to public` 都无效。
+   所以本项目**截图走服务端中转**：浏览器 → `/api/orders/proof` → 服务端用 secret key 写入 Storage。
+   好处是桶可以对匿名完全关闭，前端碰不到存储。
 
 ### 第 3 步：Vercel 部署
 
@@ -112,6 +131,19 @@ git init && git add . && git commit -m "init: 3C 独立站骨架"
 
 Vercel → 项目 → **Settings → Environment Variables**，把上面 6 个变量全部填上（Production + Preview），
 然后 **Redeploy**。
+
+```
+NEXT_PUBLIC_SANITY_PROJECT_ID
+NEXT_PUBLIC_SANITY_DATASET
+NEXT_PUBLIC_SANITY_API_VERSION      # 可选，默认 2024-10-01
+NEXT_PUBLIC_SUPABASE_URL
+NEXT_PUBLIC_SUPABASE_ANON_KEY
+SUPABASE_SERVICE_ROLE_KEY
+```
+
+> **不要**把 `SANITY_WRITE_TOKEN` 配到 Vercel——它只用于本地跑 seed / 部署 Studio，
+> 线上运行时完全不需要，配置上去等于多一个泄露面。
+> `NEXT_PUBLIC_` 变量是**构建时注入**的，所以配完必须 Redeploy 才生效。
 
 部署后自检清单：
 
@@ -174,7 +206,10 @@ Vercel → 项目 → **Settings → Environment Variables**，把上面 6 个�
   同时校验规格是否真实存在、必选规格是否选齐、商品是否缺货。
 - **防重复下单**：订单号在客户端按「购物车内容」生成并缓存，数据库 `order_no` 唯一约束兜底；
   重复提交只会返回已有订单，不会产生第二条记录。上传/提交中按钮禁用并显示进度。
-- **截图存储私有**：桶 `private`，只允许匿名上传（限制 2MB、仅图片格式），读取由服务端签发 1 小时临时链接。
+- **截图存储私有且对匿名关闭**：桶 `private`，**没有任何 anon 策略**。截图由
+  `/api/orders/proof` 在服务端二次校验（类型 / 2MB 上限 / 订单号格式）后用 secret key 写入，
+  并限流 20 次/分钟/IP；读取只由服务端签发 1 小时临时链接。
+  浏览器完全碰不到存储桶——publishable key 是公开信息，让它直连存储等于开放写入。
 - **查单脱敏**：姓名、手机号、地址全部脱敏后返回，并带简单限流（20 次/分钟/IP）。
 - **规格路径校验**：下单接口校验截图路径必须属于当前订单号，防止注入任意外链。
 
@@ -196,7 +231,9 @@ Vercel 在 Linux 上构建，不受影响。
 说明 `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY` 没配好。
 
 **Q：上传截图失败？**
-确认 SQL 已执行（桶和策略要存在），以及 anon key 是 `anon public` 而不是 service_role。
+确认迁移 SQL 已执行（桶要存在）、`SUPABASE_SERVICE_ROLE_KEY` 配的是 Secret key 而不是 Publishable key。
+截图走服务端中转，**不依赖** anon 的存储权限——如果有人给了你「给 anon 加 insert 策略」的教程，
+那是旧版密钥体系的做法，本项目不需要。
 
 ---
 
