@@ -1,0 +1,15 @@
+node_modules/
+.next/
+.next-verify/
+out/
+build/
+.env
+.env.local
+.env*.local
+.vercel
+*.tsbuildinfo
+next-env.d.ts
+.DS_Store
+studio/node_modules/
+studio/dist/
+studio/.sanity/
