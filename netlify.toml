@@ -1,0 +1,14 @@
+# Netlify 部署配置
+# Next.js 由 OpenNext 适配器自动处理，不需要设置 publish 目录，也不要固定适配器版本。
+
+[build]
+  command = "npm run build"
+
+[build.environment]
+  # 与本地开发环境保持一致（Next.js 15.5 要求 Node >= 18.18）
+  NODE_VERSION = "22"
+  NEXT_TELEMETRY_DISABLED = "1"
+
+# 注意：环境变量不要写在这里（会提交进仓库）。
+# 在 Netlify Dashboard → Site configuration → Environment variables 里配置，
+# 或用 Netlify API / CLI 设置。
