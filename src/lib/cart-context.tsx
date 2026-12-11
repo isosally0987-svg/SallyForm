@@ -18,6 +18,7 @@ import {
   round2,
 } from './pricing'
 import type { CartItem, CartSelection, PromoRule } from './types'
+import { toProxyUrl } from './image-proxy'
 
 const STORAGE_KEY = 'shop3c.cart.v1'
 const MAX_QTY = 99
@@ -96,10 +97,15 @@ export function CartProvider({
       if (raw) {
         const parsed: unknown = JSON.parse(raw)
         if (Array.isArray(parsed)) {
-          setItems(parsed.filter(isValidItem).map((item) => ({
-            ...item,
-            quantity: clampQuantity(item.quantity),
-          })))
+          setItems(
+            parsed.filter(isValidItem).map((item) => ({
+              ...item,
+              quantity: clampQuantity(item.quantity),
+              // 存量购物车里存的是 cdn.sanity.io 绝对地址，国内取不到图。
+              // 读出来时统一换成站内代理路径，否则老用户购物车里的图会一直是裂的。
+              imageUrl: toProxyUrl(item.imageUrl),
+            })),
+          )
         }
       }
     } catch {
