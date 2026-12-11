@@ -170,13 +170,25 @@ export function CartDrawer() {
               </div>
             </dl>
 
-            <Link
-              href="/checkout"
-              onClick={close}
-              className="mt-3 block w-full rounded-full bg-brand-600 py-3 text-center text-sm font-semibold text-white transition hover:bg-brand-700"
-            >
-              去结算
-            </Link>
+            <div className="mt-3 flex gap-2">
+              <button
+                type="button"
+                onClick={close}
+                className="flex-1 rounded-full border border-gray-200 py-3 text-sm font-medium text-gray-600 transition hover:border-brand-300 hover:text-brand-600"
+              >
+                继续购物
+              </button>
+              <Link
+                href="/checkout"
+                onClick={close}
+                className="flex-1 rounded-full bg-brand-600 py-3 text-center text-sm font-semibold text-white transition hover:bg-brand-700"
+              >
+                去结算
+              </Link>
+            </div>
+            <p className="mt-2 text-center text-[11px] text-gray-400">
+              关闭后购物车会保留，商品页已选的规格也不会丢
+            </p>
           </div>
         ) : null}
       </div>

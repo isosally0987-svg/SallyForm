@@ -33,6 +33,15 @@ export interface AddToCartInput {
   quantity: number
 }
 
+/** 加入购物车后的轻量提示内容 */
+export interface CartToast {
+  /** 每次加购都换一个新值，用作动画重置的 key */
+  id: number
+  name: string
+  quantity: number
+  specText: string
+}
+
 interface CartContextValue {
   items: CartItem[]
   isOpen: boolean
@@ -51,6 +60,9 @@ interface CartContextValue {
   promoHint: string | null
   /** 用于生成下单幂等键：购物车内容变化则重新生成订单号 */
   signature: string
+  /** 最近一次加购的提示；null 表示当前没有提示 */
+  toast: CartToast | null
+  dismissToast: () => void
 }
 
 const CartContext = createContext<CartContextValue | null>(null)
@@ -89,6 +101,7 @@ export function CartProvider({
   const [items, setItems] = useState<CartItem[]>([])
   const [isOpen, setIsOpen] = useState(false)
   const [hydrated, setHydrated] = useState(false)
+  const [toast, setToast] = useState<CartToast | null>(null)
 
   // 首次挂载后从 localStorage 恢复；SSR 阶段保持空数组，避免水合不一致
   useEffect(() => {
@@ -125,6 +138,7 @@ export function CartProvider({
 
   const open = useCallback(() => setIsOpen(true), [])
   const close = useCallback(() => setIsOpen(false), [])
+  const dismissToast = useCallback(() => setToast(null), [])
 
   const add = useCallback((input: AddToCartInput) => {
     const key = buildCartKey(input.productId, input.selections)
@@ -141,7 +155,14 @@ export function CartProvider({
       }
       return next
     })
-    setIsOpen(true)
+    // 刻意**不**自动弹出购物车抽屉：连着加购多个商品时，抽屉反复遮挡页面
+    // 会打断选规格的节奏。改为轻量提示，需要看清单时再自己点开。
+    setToast({
+      id: Date.now(),
+      name: input.name,
+      quantity: input.quantity,
+      specText: input.selections.map((sel) => `${sel.group}：${sel.label}`).join(' / '),
+    })
   }, [])
 
   const remove = useCallback((key: string) => {
@@ -188,6 +209,8 @@ export function CartProvider({
       total: round2(Math.max(0, subtotal - discount + shipping)),
       promoHint: nextPromoHint(subtotal, promoRules),
       signature,
+      toast,
+      dismissToast,
     }
   }, [
     items,
@@ -202,6 +225,8 @@ export function CartProvider({
     promoRules,
     shippingFee,
     freeShippingThreshold,
+    toast,
+    dismissToast,
   ])
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>

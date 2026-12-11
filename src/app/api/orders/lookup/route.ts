@@ -36,7 +36,7 @@ export async function GET(request: Request) {
   let query = admin
     .from('orders')
     .select(
-      'order_no, items, subtotal, discount, shipping, total, customer_name, phone, address, status, created_at, payment_proof_path',
+      'order_no, items, subtotal, discount, shipping, total, customer_name, phone, address, status, created_at, payment_proof_path, shipping_carrier, tracking_no, shipped_at',
     )
     .eq('phone_last6', phone6)
 
@@ -85,6 +85,9 @@ export async function GET(request: Request) {
         phoneMasked: maskPhone(row.phone ?? ''),
         addressMasked: maskAddress(row.address ?? ''),
         proofSignedUrl,
+        shippingCarrier: row.shipping_carrier ?? null,
+        trackingNo: row.tracking_no ?? null,
+        shippedAt: row.shipped_at ?? null,
       }
     }),
   )

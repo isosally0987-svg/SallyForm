@@ -6,6 +6,7 @@ import { AnnouncementBar } from '@/components/AnnouncementBar'
 import { SiteHeader } from '@/components/SiteHeader'
 import { SiteFooter } from '@/components/SiteFooter'
 import { CartDrawer } from '@/components/CartDrawer'
+import { CartToast } from '@/components/CartToast'
 
 export async function generateMetadata(): Promise<Metadata> {
   const settings = await getSiteSettings()
@@ -52,6 +53,7 @@ export default async function RootLayout({
           <main className="flex-1">{children}</main>
           <SiteFooter settings={settings} />
           <CartDrawer />
+          <CartToast />
         </CartProvider>
       </body>
     </html>

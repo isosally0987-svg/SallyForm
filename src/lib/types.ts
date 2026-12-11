@@ -137,8 +137,7 @@ export const ORDER_STATUS_LABEL: Record<OrderStatus, string> = {
 }
 
 /** 查单接口返回给前端的脱敏订单 */
-export interface OrderLookupResult {
-  orderNo: string
+export interface OrderLookupResult {  orderNo: string
   status: OrderStatus
   statusLabel: string
   createdAt: string
@@ -157,4 +156,55 @@ export interface OrderLookupResult {
   phoneMasked: string
   addressMasked: string
   proofSignedUrl: string | null
+  /** 物流公司，未发货时为 null */
+  shippingCarrier: string | null
+  /** 运单号，未发货时为 null */
+  trackingNo: string | null
+  /** 发货时间，未发货时为 null */
+  shippedAt: string | null
 }
+
+/**
+ * 商家后台看到的订单：收货信息**未脱敏**（要靠它发货），
+ * 因此只在通过口令校验的 /api/admin/orders 里返回。
+ */
+export interface AdminOrderView {
+  orderNo: string
+  status: OrderStatus
+  statusLabel: string
+  createdAt: string
+  updatedAt: string
+  customerName: string
+  phone: string
+  address: string
+  note: string
+  items: {
+    name: string
+    selections: CartSelection[]
+    unitPrice: number
+    quantity: number
+    lineTotal: number
+  }[]
+  subtotal: number
+  discount: number
+  shipping: number
+  total: number
+  proofSignedUrl: string | null
+  shippingCarrier: string | null
+  trackingNo: string | null
+  shippedAt: string | null
+  adminNote: string | null
+}
+
+/** 常用物流公司，后台发货表单的下拉选项 */
+export const SHIPPING_CARRIERS = [
+  '顺丰速运',
+  '中通快递',
+  '圆通速递',
+  '韵达快递',
+  '申通快递',
+  '极兔速递',
+  '京东快递',
+  '邮政EMS',
+  '德邦快递',
+] as const

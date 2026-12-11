@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from 'react'
 import Link from 'next/link'
-import { AlertCircle, CheckCircle2, Loader2, PackageSearch, Search } from 'lucide-react'
+import { AlertCircle, CheckCircle2, ClipboardCopy, Loader2, PackageSearch, Search, Truck } from 'lucide-react'
 import clsx from 'clsx'
 import { isSupabaseConfigured } from '@/lib/upload'
 import { formatPrice } from '@/lib/pricing'
@@ -207,6 +207,33 @@ export function OrderLookupClient({ initialPhone6 }: OrderLookupClientProps) {
                     })}
                   </ol>
                 )}
+
+                {/* 物流信息：只有商家填了运单号才有 */}
+                {order.trackingNo ? (
+                  <div className="mt-4 rounded-xl border border-brand-100 bg-brand-50/60 p-3">
+                    <p className="flex flex-wrap items-center gap-1.5 text-sm font-medium text-brand-700">
+                      <Truck className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span>{order.shippingCarrier ?? '物流'}</span>
+                      <span className="font-mono">{order.trackingNo}</span>
+                      <button
+                        type="button"
+                        onClick={() => void navigator.clipboard?.writeText(order.trackingNo ?? '')}
+                        aria-label="复制运单号"
+                        className="text-brand-600/70 transition hover:text-brand-700"
+                      >
+                        <ClipboardCopy className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    </p>
+                    {order.shippedAt ? (
+                      <p className="mt-1 text-xs text-gray-500">
+                        发货时间：{new Date(order.shippedAt).toLocaleString('zh-CN')}
+                      </p>
+                    ) : null}
+                    <p className="mt-1 text-xs text-gray-400">
+                      可凭运单号在对应物流公司官网或小程序查询轨迹
+                    </p>
+                  </div>
+                ) : null}
 
                 <ul className="mt-4 divide-y divide-gray-100 border-t border-gray-100">
                   {order.items.map((item, index) => (

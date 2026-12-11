@@ -1,7 +1,7 @@
 'use client'
 
-import { useMemo, useRef, useState } from 'react'
-import { AlertCircle, Minus, Plus, ShieldCheck, ShoppingCart } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { AlertCircle, Check, Minus, Plus, RotateCcw, ShieldCheck, ShoppingCart } from 'lucide-react'
 import clsx from 'clsx'
 import { useCart } from '@/lib/cart-context'
 import { formatPrice, round2 } from '@/lib/pricing'
@@ -12,6 +12,9 @@ interface ProductDetailClientProps {
   product: ProductVM
 }
 
+/** 规格选择与数量的本地存储前缀，按商品 ID 区分 */
+const SPEC_STORAGE_PREFIX = 'shop3c.spec.'
+
 /**
  * 商品详情交互区：图集 + 规格点选 + 实时价格 + 加入购物车。
  * 移动端底部固定显示「已选规格 + 加入购物车」，避免长页面里找不到按钮。
@@ -19,14 +22,17 @@ interface ProductDetailClientProps {
 export function ProductDetailClient({ product }: ProductDetailClientProps) {
   const { add } = useCart()
   const selectorRef = useRef<HTMLDivElement>(null)
+  const addedTimerRef = useRef<number | null>(null)
 
   const [activeImage, setActiveImage] = useState(product.mainImageUrl)
   const [quantity, setQuantity] = useState(1)
   const [attempted, setAttempted] = useState(false)
   const [hint, setHint] = useState<string | null>(null)
+  const [justAdded, setJustAdded] = useState(false)
+  const [restored, setRestored] = useState(false)
 
   // autoSelect 的规格组（如「随机」）进页面即选中
-  const [selected, setSelected] = useState<Record<string, string>>(() => {
+  const defaultSelected = useMemo(() => {
     const initial: Record<string, string> = {}
     for (const group of product.specGroups) {
       if (group.autoSelect && group.options.length > 0) {
@@ -34,7 +40,66 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
       }
     }
     return initial
-  })
+  }, [product.specGroups])
+
+  const [selected, setSelected] = useState<Record<string, string>>(defaultSelected)
+
+  // 恢复上次的规格选择与数量。localStorage 在 SSR 阶段读不到，所以放在挂载后执行，
+  // 否则服务端与客户端首帧不一致会触发水合报错。
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(SPEC_STORAGE_PREFIX + product.id)
+      if (raw) {
+        const parsed = JSON.parse(raw) as {
+          selected?: Record<string, unknown>
+          quantity?: unknown
+        }
+        const stored = parsed?.selected
+        if (stored && typeof stored === 'object') {
+          const valid: Record<string, string> = {}
+          for (const group of product.specGroups) {
+            const label = stored[group.name]
+            // 商家可能改过规格或把某个选项下架了，只恢复仍然可选的
+            if (
+              typeof label === 'string' &&
+              group.options.some((opt) => opt.label === label && opt.inStock !== false)
+            ) {
+              valid[group.name] = label
+            }
+          }
+          setSelected((prev) => ({ ...prev, ...valid }))
+        }
+        const storedQty = Number(parsed?.quantity)
+        if (Number.isFinite(storedQty) && storedQty >= 1) {
+          setQuantity(Math.min(99, Math.floor(storedQty)))
+        }
+      }
+    } catch {
+      // 本地数据损坏时忽略，用默认值
+    }
+    setRestored(true)
+    // 只在切换商品时恢复一次
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [product.id])
+
+  // 选一次就存一次：关掉购物车抽屉、返回列表再进来、乃至刷新页面，选择都还在
+  useEffect(() => {
+    if (!restored) return
+    try {
+      window.localStorage.setItem(
+        SPEC_STORAGE_PREFIX + product.id,
+        JSON.stringify({ selected, quantity }),
+      )
+    } catch {
+      // 隐私模式或存储已满时写入失败，不影响当前会话
+    }
+  }, [selected, quantity, restored, product.id])
+
+  useEffect(() => {
+    return () => {
+      if (addedTimerRef.current) window.clearTimeout(addedTimerRef.current)
+    }
+  }, [])
 
   const missingGroups = useMemo(
     () => product.specGroups.filter((group) => group.required && !selected[group.name]),
@@ -65,6 +130,14 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
       ? selections.map((sel) => `${sel.group}：${sel.label}`).join(' / ')
       : '请选择规格'
 
+  // 有任何偏离默认值的选项时才显示「重置」，避免按钮长期占位
+  const hasCustomSelection = useMemo(() => {
+    if (quantity !== 1) return true
+    const keys = Object.keys(selected)
+    if (keys.length !== Object.keys(defaultSelected).length) return true
+    return keys.some((key) => selected[key] !== defaultSelected[key])
+  }, [selected, quantity, defaultSelected])
+
   const handleSelect = (groupName: string, label: string) => {
     setSelected((prev) => ({ ...prev, [groupName]: label }))
     setAttempted(false)
@@ -88,6 +161,18 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
       unitPrice,
       quantity,
     })
+    // 按钮给一个短暂的确认态，配合底部提示条，明确告诉用户「加进去了」。
+    // 这里刻意不清空选择，方便接着加同商品的其他规格。
+    setJustAdded(true)
+    if (addedTimerRef.current) window.clearTimeout(addedTimerRef.current)
+    addedTimerRef.current = window.setTimeout(() => setJustAdded(false), 1400)
+  }
+
+  const handleReset = () => {
+    setSelected(defaultSelected)
+    setQuantity(1)
+    setAttempted(false)
+    setHint(null)
   }
 
   const images = product.galleryUrls.length > 0 ? product.galleryUrls : [product.mainImageUrl]
@@ -181,9 +266,21 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
           </div>
 
           {/* 已选规格实时回显 */}
-          <div className="mt-4 rounded-xl bg-gray-50 px-3 py-2.5 text-sm">
-            <span className="text-gray-500">已选规格：</span>
-            <span className="font-medium">{summaryText}</span>
+          <div className="mt-4 flex items-center justify-between gap-2 rounded-xl bg-gray-50 px-3 py-2.5 text-sm">
+            <p className="min-w-0">
+              <span className="text-gray-500">已选规格：</span>
+              <span className="font-medium">{summaryText}</span>
+            </p>
+            {hasCustomSelection ? (
+              <button
+                type="button"
+                onClick={handleReset}
+                className="flex shrink-0 items-center gap-1 text-xs text-gray-400 transition hover:text-brand-600"
+              >
+                <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                重置
+              </button>
+            ) : null}
           </div>
 
           {hint ? (
@@ -221,13 +318,26 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
               disabled={!product.inStock}
               className={clsx(
                 'flex flex-1 items-center justify-center gap-2 rounded-full py-3 text-sm font-semibold text-white transition',
-                product.inStock
-                  ? 'bg-brand-600 hover:bg-brand-700'
-                  : 'cursor-not-allowed bg-gray-300',
+                !product.inStock
+                  ? 'cursor-not-allowed bg-gray-300'
+                  : justAdded
+                    ? 'bg-green-600'
+                    : 'bg-brand-600 hover:bg-brand-700',
               )}
             >
-              <ShoppingCart className="h-4 w-4" aria-hidden="true" />
-              {product.inStock ? '加入购物车' : '暂时缺货'}
+              {!product.inStock ? (
+                '暂时缺货'
+              ) : justAdded ? (
+                <>
+                  <Check className="h-4 w-4" aria-hidden="true" />
+                  已加入购物车
+                </>
+              ) : (
+                <>
+                  <ShoppingCart className="h-4 w-4" aria-hidden="true" />
+                  加入购物车
+                </>
+              )}
             </button>
           </div>
 
@@ -253,10 +363,14 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
             disabled={!product.inStock}
             className={clsx(
               'shrink-0 rounded-full px-5 py-2.5 text-sm font-semibold text-white transition',
-              product.inStock ? 'bg-brand-600' : 'cursor-not-allowed bg-gray-300',
+              !product.inStock
+                ? 'cursor-not-allowed bg-gray-300'
+                : justAdded
+                  ? 'bg-green-600'
+                  : 'bg-brand-600',
             )}
           >
-            {product.inStock ? '加入购物车' : '暂时缺货'}
+            {!product.inStock ? '暂时缺货' : justAdded ? '已加入 ✓' : '加入购物车'}
           </button>
         </div>
       </div>
