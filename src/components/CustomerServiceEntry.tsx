@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import clsx from 'clsx'
 import { Check, Copy, MessageCircle, X } from 'lucide-react'
 
@@ -40,7 +41,12 @@ export function CustomerServiceEntry({
 }: CustomerServiceEntryProps) {
   const [open, setOpen] = useState(false)
   const [copied, setCopied] = useState(false)
+  const [mounted, setMounted] = useState(false)
   const closeRef = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    setMounted(true)
+  }, [])
 
   const hasWechat = Boolean(qrUrl || wechatId)
   // 企业微信官网首页不是客服链接：只有形如 /kfid/xxx 的才是真正的「微信客服」入口。
@@ -114,12 +120,13 @@ export function CustomerServiceEntry({
     </a>
   )
 
-  return (
-    <>
-      {trigger}
-
-      {open ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+  /**
+   * 弹窗必须用 portal 挂到 body 上。
+   * 入口渲染在 <header className="... backdrop-blur"> 内部，而 backdrop-filter 会让 header
+   * 变成 fixed 元素的包含块：直接写 fixed 会导致遮罩只盖住导航条、面板顶部被裁掉。
+   */
+  const dialog = open ? (
+    <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
           <div
             className="fixed inset-0 bg-black/40 transition-opacity"
             onClick={() => setOpen(false)}
@@ -130,7 +137,7 @@ export function CustomerServiceEntry({
             role="dialog"
             aria-modal="true"
             aria-labelledby="customer-service-title"
-            className="relative z-10 w-full max-w-xs rounded-2xl bg-white p-5 shadow-xl"
+            className="relative z-10 max-h-[calc(100dvh-2rem)] w-full max-w-xs overflow-y-auto rounded-2xl bg-white p-5 shadow-xl"
           >
             <button
               ref={closeRef}
@@ -211,7 +218,12 @@ export function CustomerServiceEntry({
             ) : null}
           </div>
         </div>
-      ) : null}
+  ) : null
+
+  return (
+    <>
+      {trigger}
+      {mounted && dialog ? createPortal(dialog, document.body) : null}
     </>
   )
 }
