@@ -66,6 +66,12 @@ export interface SiteSettingsVM {
   customerServiceText: string
   customerServiceUrl: string
   customerServiceHours: string
+  /** 客服微信二维码图片地址，为空表示未配置 */
+  wechatQrUrl: string
+  /** 客服微信号，为空表示未配置 */
+  wechatId: string
+  /** 二维码面板底部的提示语 */
+  customerServiceNote: string
   promoRules: PromoRule[]
   shippingFee: number
   freeShippingThreshold: number

@@ -68,8 +68,30 @@ export const siteSettings = defineType({
     }),
     defineField({
       name: 'customerServiceUrl',
-      title: '客服链接（企业微信 / 微信客服 / 客服页）',
+      title: '客服链接（选填）',
       type: 'url',
+      description:
+        '填了企业微信「微信客服」链接（形如 https://work.weixin.qq.com/kfid/xxx）且未配置下方微信号时，客服入口直接跳转该链接。个人微信号无法用链接跳转，请用下方二维码。',
+    }),
+    defineField({
+      name: 'wechatQr',
+      title: '客服微信二维码',
+      type: 'image',
+      description:
+        '微信 → 我 → 个人信息 → 我的二维码，截图上传。配置后客服入口会弹出二维码面板，用户长按识别或扫码添加。',
+    }),
+    defineField({
+      name: 'wechatId',
+      title: '客服微信号',
+      type: 'string',
+      description: '展示在二维码下方，支持一键复制，作为无法扫码时的兜底',
+    }),
+    defineField({
+      name: 'customerServiceNote',
+      title: '客服提示语',
+      type: 'text',
+      rows: 2,
+      description: '显示在二维码面板底部，例如「加微信请备注订单号，客服会在 10 分钟内通过」',
     }),
     defineField({
       name: 'customerServiceHours',

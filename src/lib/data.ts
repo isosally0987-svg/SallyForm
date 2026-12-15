@@ -100,6 +100,10 @@ export const getSiteSettings = cache(async (): Promise<SiteSettingsVM> => {
     customerServiceText: doc.customerServiceText || MOCK_SITE_SETTINGS.customerServiceText,
     customerServiceUrl: doc.customerServiceUrl || MOCK_SITE_SETTINGS.customerServiceUrl,
     customerServiceHours: doc.customerServiceHours || MOCK_SITE_SETTINGS.customerServiceHours,
+    // 二维码给足分辨率：面板里按 220px 显示，但高分屏和长按识别需要清晰原图
+    wechatQrUrl: urlFor(doc.wechatQr, 480) || MOCK_SITE_SETTINGS.wechatQrUrl,
+    wechatId: doc.wechatId || MOCK_SITE_SETTINGS.wechatId,
+    customerServiceNote: doc.customerServiceNote || MOCK_SITE_SETTINGS.customerServiceNote,
     promoRules:
       Array.isArray(doc.promoRules) && doc.promoRules.length > 0
         ? doc.promoRules.map((r: { label: string; threshold: number; discount: number }) => ({

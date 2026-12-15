@@ -459,8 +459,11 @@ export const MOCK_SITE_SETTINGS: SiteSettingsVM = {
   paymentNotice:
     '请按页面显示的「应付金额」扫码付款，并在备注中填写订单号；付款完成后上传付款详情截图，客服核对到账后更新订单状态。',
   customerServiceText: '在线客服',
-  customerServiceUrl: 'https://work.weixin.qq.com/',
+  customerServiceUrl: '',
   customerServiceHours: '周一至周日 9:00–22:00',
+  wechatQrUrl: '',
+  wechatId: '',
+  customerServiceNote: '',
   promoRules: [
     { label: '满¥120减¥18', threshold: 120, discount: 18 },
     { label: '满¥299减¥50', threshold: 299, discount: 50 },

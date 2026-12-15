@@ -6,10 +6,19 @@ import { AlertCircle, CheckCircle2, ClipboardCopy, Loader2, PackageSearch, Searc
 import clsx from 'clsx'
 import { isSupabaseConfigured } from '@/lib/upload'
 import { formatPrice } from '@/lib/pricing'
+import { CustomerServiceEntry } from '@/components/CustomerServiceEntry'
 import type { OrderLookupResult, OrderStatus } from '@/lib/types'
 
 interface OrderLookupClientProps {
   initialPhone6: string
+  customerService: {
+    text: string
+    url: string
+    qrUrl: string
+    wechatId: string
+    hours: string
+    note: string
+  }
 }
 
 /** 订单进度条：下单 → 待核对 → 已确认 → 已发货 → 已完成 */
@@ -28,7 +37,7 @@ const STATUS_STYLE: Record<OrderStatus, string> = {
   cancelled: 'bg-gray-100 text-gray-500',
 }
 
-export function OrderLookupClient({ initialPhone6 }: OrderLookupClientProps) {
+export function OrderLookupClient({ initialPhone6, customerService }: OrderLookupClientProps) {
   const [phone6, setPhone6] = useState(initialPhone6)
   const [orderNo, setOrderNo] = useState('')
   const [loading, setLoading] = useState(false)
@@ -175,7 +184,8 @@ export function OrderLookupClient({ initialPhone6 }: OrderLookupClientProps) {
                 {/* 进度条 */}
                 {order.status === 'cancelled' ? (
                   <p className="mt-4 rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-500">
-                    该订单已取消，如有疑问请联系客服。
+                    该订单已取消，如有疑问请
+                    <CustomerServiceEntry variant="inline" {...customerService} text="联系客服" />
                   </p>
                 ) : (
                   <ol className="mt-4 grid grid-cols-4 gap-2">
@@ -296,7 +306,8 @@ export function OrderLookupClient({ initialPhone6 }: OrderLookupClientProps) {
       ) : null}
 
       <p className="mt-8 text-center text-xs text-gray-400">
-        查不到订单？<Link href="/" className="text-brand-600 underline">返回首页</Link> 或联系在线客服
+        查不到订单？<Link href="/" className="text-brand-600 underline">返回首页</Link> 或
+        <CustomerServiceEntry variant="inline" {...customerService} text="联系在线客服" />
       </p>
     </div>
   )

@@ -1,5 +1,6 @@
 import Link from 'next/link'
-import { MessageCircle, PackageSearch } from 'lucide-react'
+import { PackageSearch } from 'lucide-react'
+import { CustomerServiceEntry } from '@/components/CustomerServiceEntry'
 import type { SiteSettingsVM } from '@/lib/types'
 
 interface SiteFooterProps {
@@ -29,15 +30,15 @@ export function SiteFooter({ settings }: SiteFooterProps) {
           <h2 className="text-sm font-semibold text-ink">客户服务</h2>
           <p className="mt-3 text-sm text-gray-600">服务时间：{settings.customerServiceHours}</p>
           <div className="mt-4 flex flex-wrap gap-2">
-            <a
-              href={settings.customerServiceUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-full border border-gray-200 bg-white px-3 py-1.5 text-sm text-gray-700 transition hover:border-brand-200 hover:text-brand-600"
-            >
-              <MessageCircle className="h-4 w-4" aria-hidden="true" />
-              {settings.customerServiceText}
-            </a>
+            <CustomerServiceEntry
+              variant="footer"
+              text={settings.customerServiceText}
+              url={settings.customerServiceUrl}
+              qrUrl={settings.wechatQrUrl}
+              wechatId={settings.wechatId}
+              hours={settings.customerServiceHours}
+              note={settings.customerServiceNote}
+            />
             <Link
               href="/orders"
               className="inline-flex items-center gap-1.5 rounded-full border border-gray-200 bg-white px-3 py-1.5 text-sm text-gray-700 transition hover:border-brand-200 hover:text-brand-600"

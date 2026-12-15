@@ -1,8 +1,9 @@
 'use client'
 
 import Link from 'next/link'
-import { MessageCircle, PackageSearch, ShoppingCart } from 'lucide-react'
+import { PackageSearch, ShoppingCart } from 'lucide-react'
 import { useCart } from '@/lib/cart-context'
+import { CustomerServiceEntry } from '@/components/CustomerServiceEntry'
 import type { SiteSettingsVM } from '@/lib/types'
 
 interface SiteHeaderProps {
@@ -38,15 +39,15 @@ export function SiteHeader({ settings }: SiteHeaderProps) {
             <span className="hidden sm:inline">订单查询</span>
           </Link>
 
-          <a
-            href={settings.customerServiceUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={linkClass}
-          >
-            <MessageCircle className="h-4 w-4" aria-hidden="true" />
-            <span className="hidden sm:inline">{settings.customerServiceText}</span>
-          </a>
+          <CustomerServiceEntry
+            variant="header"
+            text={settings.customerServiceText}
+            url={settings.customerServiceUrl}
+            qrUrl={settings.wechatQrUrl}
+            wechatId={settings.wechatId}
+            hours={settings.customerServiceHours}
+            note={settings.customerServiceNote}
+          />
 
           <button
             type="button"
