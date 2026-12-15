@@ -1,0 +1,15 @@
+# Sanity Studio 独立站点的 Netlify 配置。
+# 这个文件只对「Base directory = studio」的站点生效，不影响根目录的商城站点。
+# 注意：这里刻意不写 [build] 的 base / command / publish，
+# 这三项由站点设置里的 Base directory 与 Build command 决定，避免两处配置打架。
+
+[build.environment]
+  NODE_VERSION = "22"
+
+# Studio 是单页应用，路由由前端接管。
+# 直接访问或刷新 /desk/xxx 这类深链接时，静态服务器找不到对应文件会返回 404，
+# 必须统一回退到 index.html 交给前端路由处理。
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
