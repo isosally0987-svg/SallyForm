@@ -21,13 +21,15 @@ export function SiteHeader({ settings }: SiteHeaderProps) {
     <header className="sticky top-0 z-40 border-b border-gray-100 bg-white/95 backdrop-blur">
       <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3">
         <Link href="/" className="flex min-w-0 items-center gap-2">
-          <img
-            src={settings.logoUrl}
-            alt={settings.siteTitle}
-            width={40}
-            height={40}
-            className="h-10 w-10 shrink-0 object-contain"
-          />
+          {settings.logoUrl ? (
+            <img
+              src={settings.logoUrl}
+              alt={settings.siteTitle}
+              width={40}
+              height={40}
+              className="h-10 w-10 shrink-0 object-contain"
+            />
+          ) : null}
           <span className="truncate text-sm font-semibold sm:text-base">
             {settings.siteTitle}
           </span>

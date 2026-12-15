@@ -361,17 +361,31 @@ export function CheckoutForm({ settings }: CheckoutFormProps) {
             </p>
 
             <div className="mt-3 flex flex-col items-center rounded-xl border border-gray-100 bg-gray-50 p-4">
-              <img
-                src={settings.paymentQrUrl}
-                alt="企业收款码"
-                width={200}
-                height={200}
-                className="h-48 w-48 rounded-lg bg-white object-contain"
-              />
-              <p className="mt-2 text-sm font-medium">{settings.paymentAccountName}</p>
-              <p className="mt-1 text-center text-xs leading-relaxed text-gray-500">
-                {settings.paymentNotice}
-              </p>
+              {settings.paymentQrUrl ? (
+                <img
+                  src={settings.paymentQrUrl}
+                  alt="企业收款码"
+                  width={200}
+                  height={200}
+                  className="h-48 w-48 rounded-lg bg-white object-contain"
+                />
+              ) : (
+                <p
+                  role="alert"
+                  className="flex items-start gap-1.5 py-6 text-sm text-red-600"
+                >
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>收款码暂未配置，暂时无法下单，请联系客服。</span>
+                </p>
+              )}
+              {settings.paymentAccountName ? (
+                <p className="mt-2 text-sm font-medium">{settings.paymentAccountName}</p>
+              ) : null}
+              {settings.paymentNotice ? (
+                <p className="mt-1 text-center text-xs leading-relaxed text-gray-500">
+                  {settings.paymentNotice}
+                </p>
+              ) : null}
             </div>
 
             <div className="mt-4">
@@ -437,10 +451,12 @@ export function CheckoutForm({ settings }: CheckoutFormProps) {
 
             <button
               type="submit"
-              disabled={submitting}
+              disabled={submitting || !settings.paymentQrUrl}
               className={clsx(
                 'mt-5 flex w-full items-center justify-center gap-2 rounded-full py-3 text-sm font-semibold text-white transition',
-                submitting ? 'cursor-not-allowed bg-brand-500/70' : 'bg-brand-600 hover:bg-brand-700',
+                submitting || !settings.paymentQrUrl
+                  ? 'cursor-not-allowed bg-brand-500/70'
+                  : 'bg-brand-600 hover:bg-brand-700',
               )}
             >
               {submitting ? (

@@ -1,6 +1,6 @@
 import { getProductsByIds, getSiteSettings } from './data'
 import { calcDiscount, calcShipping, round2 } from './pricing'
-import type { CartSelection } from './types'
+import type { CartSelection, ProductVM, SiteSettingsVM } from './types'
 
 /**
  * 服务端重算订单金额。
@@ -28,7 +28,7 @@ export interface VerifiedOrder {
 
 export async function verifyOrderItems(
   rawItems: unknown,
-): Promise<{ order?: VerifiedOrder; error?: string }> {
+): Promise<{ order?: VerifiedOrder; error?: string; status?: number }> {
   if (!Array.isArray(rawItems) || rawItems.length === 0) {
     return { error: '购物车为空，无法下单' }
   }
@@ -57,7 +57,16 @@ export async function verifyOrderItems(
   const ids = [...new Set(parsed.map((item) => item.productId).filter(Boolean))]
   if (ids.length === 0) return { error: '订单缺少有效的商品信息' }
 
-  const [products, settings] = await Promise.all([getProductsByIds(ids), getSiteSettings()])
+  // 内容读取失败时必须拒绝下单：宁可让买家稍后重试，
+  // 也不能用演示价格/演示促销规则算出金额写进订单表
+  let products: ProductVM[]
+  let settings: SiteSettingsVM
+  try {
+    ;[products, settings] = await Promise.all([getProductsByIds(ids), getSiteSettings()])
+  } catch (error) {
+    console.error('[order] 读取商品或站点设置失败，已拒绝下单：', error)
+    return { error: '商品信息暂时无法读取，请稍后再试', status: 503 }
+  }
   const productMap = new Map(products.map((product) => [product.id, product]))
 
   const items: VerifiedOrderItem[] = []

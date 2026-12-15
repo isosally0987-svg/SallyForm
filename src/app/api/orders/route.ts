@@ -61,7 +61,10 @@ export async function POST(request: Request) {
 
   const verified = await verifyOrderItems(body.items)
   if (!verified.order) {
-    return NextResponse.json({ error: verified.error ?? '订单校验失败' }, { status: 400 })
+    return NextResponse.json(
+      { error: verified.error ?? '订单校验失败' },
+      { status: verified.status ?? 400 },
+    )
   }
   const order = verified.order
 
